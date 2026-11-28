@@ -143,3 +143,146 @@ def test_secrets_never_logged():
     assert redacted["X-API-Key"] == "***"
     assert redacted["Idempotency-Key"] == "***"  # también se ofusca por defecto
     assert redacted["Content-Type"] == "application/json"
+
+
+def test_fetch_config_rejects_unexpected_status(monkeypatch):
+    def handler(c):
+        raise urllib.error.HTTPError(c["url"], 500, "broken", {}, io.BytesIO(b"bad"))
+
+    _install_urlopen(monkeypatch, handler)
+    with pytest.raises(BackendError):
+        BackendClient(API).fetch_config_sync("id", "key")
+
+
+@pytest.mark.parametrize("status", [404, 409])
+def test_stream_session_absent_returns_none(monkeypatch, status):
+    def handler(c):
+        raise urllib.error.HTTPError(c["url"], status, "absent", {}, io.BytesIO(b"{}"))
+
+    _install_urlopen(monkeypatch, handler)
+    assert BackendClient(API).get_stream_session_sync("id", "key") is None
+
+
+def test_stream_session_success_returns_body(monkeypatch):
+    captured = _install_urlopen(monkeypatch, lambda _c: FakeResponse({"sessionId": "s1"}))
+    assert BackendClient(API).get_stream_session_sync("id", "key") == {"sessionId": "s1"}
+    assert captured["url"].endswith("/devices/id/stream/session")
+
+
+def test_healthcheck_maps_status_and_network_errors(monkeypatch):
+    client = BackendClient(API)
+    _install_urlopen(monkeypatch, lambda _c: FakeResponse({}, status=204))
+    assert client.healthcheck_sync() is True
+    _install_urlopen(monkeypatch, lambda _c: FakeResponse({}, status=503))
+    assert client.healthcheck_sync() is False
+    monkeypatch.setattr(backend_mod.urllib.request, "urlopen",
+                        lambda *_args, **_kwargs: (_ for _ in ()).throw(TimeoutError()))
+    assert client.healthcheck_sync() is False
+
+
+def test_post_events_empty_skips_request(monkeypatch):
+    monkeypatch.setattr(backend_mod, "_do_request",
+                        lambda *_args: pytest.fail("empty batches must not make a request"))
+    assert BackendClient(API).post_events_sync("id", "key", []) == {
+        "acked_ids": [], "duplicate_ids": []
+    }
+
+
+def test_post_events_limits_batch_and_normalizes_ack_keys(monkeypatch):
+    captured = {}
+
+    def response(_method, _url, _headers, payload, _timeout):
+        captured["payload"] = payload
+        return backend_mod.HttpResult(201, {"data": {"ackedIds": ["e1"], "duplicateIds": ["e2"]}})
+
+    monkeypatch.setattr(backend_mod, "_do_request", response)
+    events = [{"id": str(index)} for index in range(101)]
+    result = BackendClient(API).post_events_sync("id", "key", events)
+    assert len(captured["payload"]["events"]) == 100
+    assert result == {"acked_ids": ["e1"], "duplicate_ids": ["e2"]}
+
+
+def test_post_events_rejects_non_created_status(monkeypatch):
+    monkeypatch.setattr(backend_mod, "_do_request",
+                        lambda *_args: backend_mod.HttpResult(200, {}))
+    with pytest.raises(BackendError, match="telemetry/events"):
+        BackendClient(API).post_events_sync("id", "key", [{"id": "e1"}])
+
+
+def test_upload_evidence_builds_multipart_request(tmp_path, monkeypatch):
+    image = tmp_path / "event.jpg"
+    image.write_bytes(b"jpeg-bytes")
+    captured = {}
+
+    def urlopen(req, timeout=None):
+        captured["url"] = req.full_url
+        captured["method"] = req.get_method()
+        captured["headers"] = {key.lower(): value for key, value in req.header_items()}
+        captured["body"] = req.data
+        captured["timeout"] = timeout
+        return FakeResponse({"stored": True}, status=201)
+
+    monkeypatch.setattr(backend_mod.urllib.request, "urlopen", urlopen)
+    result = BackendClient(API, timeout_sec=7).upload_evidence_sync(
+        "device-1", "test-key", "event-1", str(image), "abc123")
+    assert result == {"stored": True}
+    assert captured["method"] == "POST"
+    assert captured["url"].endswith("/telemetry/events/event-1/evidence")
+    assert captured["headers"]["content-length"] == str(len(captured["body"]))
+    assert b"jpeg-bytes" in captured["body"]
+    assert b"abc123" in captured["body"]
+    assert captured["timeout"] == 7
+
+
+def test_upload_evidence_duplicate_and_missing_file(tmp_path, monkeypatch):
+    image = tmp_path / "event.jpg"
+    image.write_bytes(b"jpeg")
+
+    def conflict(req, timeout=None):
+        raise urllib.error.HTTPError(req.full_url, 409, "duplicate", {}, io.BytesIO(b"{}"))
+
+    monkeypatch.setattr(backend_mod.urllib.request, "urlopen", conflict)
+    client = BackendClient(API)
+    assert client.upload_evidence_sync("id", "key", "event", str(image), "sum") == {
+        "duplicate": True
+    }
+    with pytest.raises(BackendError, match="evidencia ilegible"):
+        client.upload_evidence_sync("id", "key", "event", str(image.with_name("missing.jpg")), "sum")
+
+
+def test_get_detection_supports_nested_alias_and_network_fallback(monkeypatch):
+    _install_urlopen(monkeypatch, lambda _c: FakeResponse({"data": {"detectionPaused": True}}))
+    client = BackendClient(API)
+    assert client.get_detection_sync("id", "key") is True
+    monkeypatch.setattr(backend_mod, "_do_request",
+                        lambda *_args: backend_mod.HttpResult(200, {}))
+    assert client.get_detection_sync("id", "key") is None
+    monkeypatch.setattr(backend_mod, "_do_request",
+                        lambda *_args: (_ for _ in ()).throw(BackendError("offline")))
+    assert client.get_detection_sync("id", "key") is None
+
+
+def test_request_normalizes_empty_invalid_and_non_object_json(monkeypatch):
+    class RawResponse(FakeResponse):
+        def __init__(self, raw, status=200):
+            self._raw = raw
+            self.length = len(raw)
+            self.status = status
+
+    monkeypatch.setattr(backend_mod.urllib.request, "urlopen",
+                        lambda *_args, **_kwargs: RawResponse(b"not-json"))
+    assert backend_mod._do_request("GET", API, {}, None, 1).body == {}
+    monkeypatch.setattr(backend_mod.urllib.request, "urlopen",
+                        lambda *_args, **_kwargs: RawResponse(b"[1, 2]"))
+    assert backend_mod._do_request("GET", API, {}, None, 1).body == {"data": [1, 2]}
+    monkeypatch.setattr(backend_mod.urllib.request, "urlopen",
+                        lambda *_args, **_kwargs: RawResponse(b"", status=204))
+    assert backend_mod._do_request("GET", API, {}, None, 1).body == {}
+
+
+def test_async_backend_wrapper_uses_executor(monkeypatch):
+    import asyncio
+
+    client = BackendClient(API)
+    monkeypatch.setattr(client, "heartbeat_sync", lambda *_args: {"status": "ok"})
+    assert asyncio.run(client.heartbeat("id", "key", {})) == {"status": "ok"}

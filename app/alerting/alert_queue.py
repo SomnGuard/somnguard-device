@@ -67,13 +67,30 @@ class AlertQueue:
                 self._queue.put_nowait(item)
                 return True
             except asyncio.QueueFull:
-                self.dropped += 1
-                logger.debug("Cola de alertas llena (%d): descarta %s",
-                             self.maxsize, getattr(alert_code, "value", alert_code))
-                return False
+                queued: list[QueuedAlert] = []
+                while True:
+                    try:
+                        queued.append(self._queue.get_nowait())
+                        self._queue.task_done()
+                    except asyncio.QueueEmpty:
+                        break
+                ranked = sorted([*queued, item], key=lambda q: (-q.rank, q.seq))
+                retained = ranked[:self.maxsize]
+                dropped = len(ranked) - len(retained)
+                self.dropped += dropped
+                for queued_item in retained:
+                    self._queue.put_nowait(queued_item)
+                if dropped:
+                    logger.debug("Cola de alertas llena (%d): descarta alerta de menor rango",
+                                 self.maxsize)
+                return item in retained
         if len(self._pending) >= self.maxsize:
             self.dropped += 1
-            self._pending.popleft()
+            drop_index = min(
+                range(len(self._pending)),
+                key=lambda index: (self._pending[index].rank, self._pending[index].seq),
+            )
+            del self._pending[drop_index]
         self._pending.append(item)
         # Orden estable: mayor rango primero, FIFO ante empate.
         ordered = sorted(self._pending, key=lambda q: (-q.rank, q.seq))
