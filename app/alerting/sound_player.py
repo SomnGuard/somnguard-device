@@ -102,7 +102,7 @@ class SoundPlayer:
         audio = np.zeros(num_samples, dtype=np.float32)
 
         fade_samples = int(0.01 * self._sample_rate)
-        offset = 0.0
+        offset = 0
 
         for rep in range(pattern.repetitions):
             freq = pattern.frequency_hz
@@ -120,7 +120,7 @@ class SoundPlayer:
             tone *= env * self.effective_volume(pattern)
 
             audio[offset:offset + tone_samples] = tone
-            offset += tone_duration + pattern.interval_sec
+            offset += int((tone_duration + pattern.interval_sec) * self._sample_rate)
 
         return audio
 
