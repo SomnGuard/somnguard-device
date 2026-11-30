@@ -942,7 +942,8 @@ class DeviceManager:
         token = (self.ctx.env_config.get("provision_token", "") or "").strip()
         if not token:
             return
-        if time.monotonic() - self.ctx.last_register_attempt < SELF_REGISTER_BG_RETRY_SEC:
+        last_attempt = float(self.ctx.last_register_attempt or 0.0)
+        if last_attempt > 0 and time.monotonic() - last_attempt < SELF_REGISTER_BG_RETRY_SEC:
             return
         logger.info("Reintentando auto-registro en background...")
         await self._register_device()
@@ -1072,7 +1073,7 @@ class DeviceManager:
                 logger.warning("No se pudieron purgar evidencias huérfanas: %s", error)
         now_m = time.monotonic()
         last = float(getattr(self.ctx, "last_storage_alert_monotonic", 0.0) or 0.0)
-        if (now_m - last) < STORAGE_ALERT_COOLDOWN_SEC:
+        if last > 0 and (now_m - last) < STORAGE_ALERT_COOLDOWN_SEC:
             return
         self.ctx.last_storage_alert_monotonic = now_m
         logger.warning("Almacenamiento al %d%% (>90%%): AS-09 + purga FAILED/evidencia 7d",
