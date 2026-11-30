@@ -1,5 +1,6 @@
 """HU-DEVICE-001 IT5: pipeline (AC-005/AC-006) + manager no bloqueante."""
 import asyncio
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -102,3 +103,120 @@ def test_manager_handle_result_nonblocking():
         await asyncio.sleep(0.05)  # background task suena sin bloquear
         assert len(mgr.ctx.sound_player.played) == 1
     asyncio.run(go())
+
+
+def test_pipeline_skips_empty_and_scheduled_frames():
+    async def go():
+        pipe = VisionPipeline({})
+        assert (await pipe.process(None)).events == []
+        pipe._skip_next = 1
+        skipped = await pipe.process(_frame())
+        assert skipped.metrics["skipped"] is True
+        assert pipe._skip_next == 0
+
+    asyncio.run(go())
+
+
+def test_pipeline_stops_after_obstruction_failure_and_throttles_fallback():
+    async def go():
+        pipe = VisionPipeline({})
+
+        async def fail(_frame):
+            raise RuntimeError("landmarker failed")
+
+        pipe.obstruction.process = fail
+        first = await pipe.process(_frame(), capture_time=100.0)
+        second = await pipe.process(_frame(), capture_time=101.0)
+        assert first.metrics["error"] is True
+        assert first.events[0]["event_type_id"] == "EV-SYS-02"
+        assert second.events == []
+
+    asyncio.run(go())
+
+
+def test_pipeline_returns_obstruction_events_when_no_face_found():
+    async def go():
+        pipe = VisionPipeline({})
+
+        async def no_face(_frame):
+            return SimpleNamespace(events=[{"event_type_id": "EV-SYS-01"}],
+                                   face_present=False, fov_ok=False, landmarks=None)
+
+        pipe.obstruction.process = no_face
+        result = await pipe.process(_frame())
+        assert result.events == [{"event_type_id": "EV-SYS-01"}]
+        assert result.face_present is False
+
+    asyncio.run(go())
+
+
+def test_pipeline_runs_sensors_when_face_and_field_of_view_are_valid():
+    async def go():
+        pipe = VisionPipeline({})
+        landmarks = object()
+
+        async def obstruction(_frame):
+            return SimpleNamespace(events=[], face_present=True, fov_ok=True,
+                                   landmarks=landmarks)
+
+        pipe.obstruction.process = obstruction
+        pipe.somnolence.process_landmarks = lambda *_args: [{"event_type_id": "EV-SOM-01"}]
+        pipe.distraction.gaze.from_landmarks = lambda _lm: (True, 0.4, 0.2)
+        pipe.distraction.phone.detect = lambda _frame: (True, 0.9)
+        pipe.distraction.movement_est.update = lambda _frame: True
+        pipe.distraction.update = lambda *_args, **_kwargs: [{"event_type_id": "EV-DIS-01"}]
+        pipe.seatbelt.vision = SimpleNamespace(
+            detect=lambda _frame: (True, True, 0.9), available=True)
+        pipe.seatbelt.update = lambda *_args: [{"event_type_id": "EV-SEC-01"}]
+        result = await pipe.process(_frame())
+        assert [event["event_type_id"] for event in result.events] == [
+            "EV-SOM-01", "EV-DIS-01", "EV-SEC-01"
+        ]
+        assert result.face_present is True
+        assert result.fov_ok is True
+
+    asyncio.run(go())
+
+
+def test_pipeline_runs_gaze_without_field_of_view_and_tolerates_optional_errors():
+    async def go():
+        pipe = VisionPipeline({})
+        async def obstruction(_frame):
+            return SimpleNamespace(events=[], face_present=True,
+                                   fov_ok=False, landmarks=object())
+
+        pipe.obstruction.process = obstruction
+        pipe.somnolence.process_landmarks = lambda *_args: (_ for _ in ()).throw(RuntimeError())
+        pipe.distraction.gaze.from_landmarks = lambda _lm: (True, 0.6, 0.1)
+        updates = []
+        pipe.distraction.update = lambda *args, **kwargs: updates.append((args, kwargs)) or []
+        pipe.seatbelt.vision = SimpleNamespace(
+            detect=lambda _frame: (_ for _ in ()).throw(RuntimeError()),
+            available=True,
+        )
+        result = await pipe.process(_frame())
+        assert result.events == []
+        assert len(updates) == 1
+        assert updates[0][1]["gaze_yaw"] == 0.6
+
+    asyncio.run(go())
+
+
+def test_pipeline_downscales_and_falls_back_if_resize_fails(monkeypatch):
+    import sys
+    import types
+
+    frame = np.zeros((200, 1280, 3), dtype=np.uint8)
+    pipe = VisionPipeline({}, max_width=640)
+    small, scale = pipe._downscale(frame)
+    assert small.shape == (100, 640, 3)
+    assert scale == 0.5
+    cv2_stub = types.SimpleNamespace(resize=lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError()))
+    monkeypatch.setitem(sys.modules, "cv2", cv2_stub)
+    original, fallback_scale = pipe._downscale(frame)
+    assert original is frame
+    assert fallback_scale == 1.0
+
+
+async def _async_result(value):
+    return value

@@ -37,4 +37,12 @@ jobs:
           test -s deploy/somnguard-device.service
 
       - name: Run pytest
-        run: pytest tests/ -v
+        run: pytest tests/ -v --cov=app --cov-report=term --cov-report=xml --cov-fail-under=70
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-coverage
+          path: coverage.xml
+          if-no-files-found: warn
