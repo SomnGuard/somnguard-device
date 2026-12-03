@@ -130,9 +130,6 @@ class SyncEngine:
             acked = list(parsed.get("acked_ids", []) or [])
             dup = list(parsed.get("duplicate_ids", []) or [])
             confirmed = [i for i in (acked + dup) if i in set(ids)]
-            # Si la API no devuelve ids (mock), asumir todo el lote confirmado
-            if not confirmed and not acked and not dup:
-                confirmed = list(ids)
             # Fase 2 ANTES de borrar: sube JPGs de los confirmados.
             # Solo se borra la fila local cuando metadata + evidencia están
             # OK. Si se borrara antes, un apagón dejaría el evento en la API

@@ -85,6 +85,25 @@ def test_sync_once_cleans_acked_and_duplicates(tmp_path):
     assert buf.count_pending() == 0
 
 
+def test_sync_without_ack_ids_preserves_pending_event(tmp_path):
+    buf = EventBuffer(tmp_path / "t.db")
+    buf.enqueue("a", {"event_id": "a", "device_id": "dev"}, None)
+
+    class EmptyAckBackend:
+        async def post_events(self, *args, **kwargs):
+            return {"acked_ids": [], "duplicate_ids": []}
+
+        def parse_telemetry_ack(self, res):
+            return res
+
+    eng = SyncEngine(buf, EmptyAckBackend())
+    result = asyncio.run(eng.sync_once("dev", "k"))
+
+    assert result["synced"] == 0
+    assert result["failed"] == 1
+    assert buf.count_pending() == 1
+
+
 def test_sync_failure_increments_retries_and_backoff(tmp_path):
     buf = EventBuffer(tmp_path / "t.db")
     buf.enqueue("a", {"event_id": "a", "device_id": "dev"}, None)
