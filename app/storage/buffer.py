@@ -260,7 +260,7 @@ class EventBuffer:
             if not media_dir.exists():
                 return 0
             cutoff = datetime.now(UTC).timestamp() - retention_days * 86400
-            # 1) huérfanos: archivo sin fila en buffer (match por nombre,
+            # 1) orphans: file without a buffer row (match by name,
             # válido para relativos nuevos y absolutos legacy).
             with self._connect() as conn:
                 rows = conn.execute("SELECT evidence_path FROM pending_events"
@@ -322,7 +322,7 @@ class EventBuffer:
 
     @staticmethod
     def _reconcile_for_sync(conn: sqlite3.Connection, device_id: str, local_device_id: str) -> None:
-        # La migración y la lectura comparten transacción para que un evento
+        # Migration and read share a transaction so that an event
         # encolado durante el registro no se envíe con la identidad anterior.
         now = _utcnow_iso()
         if local_device_id and local_device_id != device_id:
@@ -346,7 +346,7 @@ class EventBuffer:
             (now, device_id),
         ).rowcount
         if quarantined:
-            logger.warning("Eventos apartados por identidad de dispositivo inválida: %d", quarantined)
+            logger.warning("Events quarantined due to an invalid device identity: %d", quarantined)
 
     def count_pending(self) -> int:
         try:

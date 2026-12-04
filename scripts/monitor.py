@@ -95,7 +95,7 @@ async def main() -> None:
           f"pico>={som.yawn_peak_min:.2f} dur {som.yawn_min_dur:.1f}-{som.yawn_max_dur:.1f}s "
           f"ratio>={som.yawn_min_open_ratio:.2f} cooldown={som.yawn_cooldown:.0f}s "
           f"necesarios={som.yawn_min}/ventana {som.yawn_window/60:.0f}min")
-    print("MODO SILENCIOSO: ningún evento sonará. Solo se muestra/loguea.")
+    print("SILENT MODE: no event audio will play. Events are only displayed/logged.")
 
     cap = cv2.VideoCapture(args.camera)
     if not cap.isOpened():
@@ -157,7 +157,7 @@ async def main() -> None:
             move_now = bool(d.get("move_active")) if d else False
             ev_ids = [e.get("event_type_id", "?") for e in (result.events or [])]
             for e in result.events or []:
-                print(f"*** [EVENTO-silencioso] {e.get('event_type_id')} "
+                print(f"*** [SILENT-EVENT] {e.get('event_type_id')} "
                       f"{e.get('alert_code','')} :: {e.get('message','')}")
             wr.writerow([f"{now-t0:.2f}", int(result.face_present), int(result.fov_ok),
                          f"{ear:.3f}", f"{mar:.3f}", f"{tilt:.1f}", f"{yaw:.1f}",

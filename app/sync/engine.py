@@ -135,7 +135,7 @@ class SyncEngine:
                 confirmed = list(ids)
             # Fase 2 ANTES de borrar: sube JPGs de los confirmados.
             # Solo se borra la fila local cuando metadata + evidencia están
-            # OK. Si se borrara antes, un apagón dejaría el evento en la API
+            # OK. If deleted earlier, a power outage would leave the event in the API
             # sin imagen y sin posibilidad de reintento (bug reportado).
             # Reenviar metadata es seguro: la API responde duplicate_ids.
             ev_ok, ev_failed = await self._upload_evidences_best_effort(
@@ -150,7 +150,7 @@ class SyncEngine:
             # Fallidos = no confirmados (p.ej. 422 parcial) + confirmados
             # cuya evidencia quedó pendiente (reintentan metadata como
             # duplicate + evidencia de nuevo; tras max_retries pasan a
-            # FAILED y se purgan a los 7d como evento sin evidencia).
+            # FAILED items are purged after 7d as events without evidence).
             unconfirmed = [i for i in ids if i not in set(confirmed)]
             retry = unconfirmed + list(ev_failed)
             if retry:

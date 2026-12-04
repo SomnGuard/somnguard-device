@@ -268,7 +268,7 @@ def test_tilt_suppressed_while_yawning():
         now += 0.1
         evs += d.update(0.35, 1.0, 25.0, now)
     assert not any(e["event_type_id"] == "EV-SOM-04" for e in evs)
-    # Al cerrar la boca, un tilt que sigue requiere sus 3s completos.
+    # When the mouth closes, a continuing tilt requires its full 3 seconds.
     for i in range(5):
         now += 0.1
         evs += d.update(0.35, 0.2, 25.0, now)

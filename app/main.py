@@ -14,7 +14,7 @@ if __name__ == "__main__":
     try:
         asyncio.run(device_main())
     except KeyboardInterrupt:
-        logging.info("Interrumpido por usuario")
+        logging.info("Interrupted by user")
     except Exception as e:
         logging.exception("Error fatal: %s", e)
         sys.exit(1)

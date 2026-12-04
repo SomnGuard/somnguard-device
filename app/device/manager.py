@@ -139,9 +139,9 @@ class DeviceManager:
         try:
             cache_path = data_dir() / "device_config.cache.json"
             if cache_path.exists():
-                logger.info("Configuración restaurada desde caché: %s", cache_path)
+                logger.info("Configuration restored from cache: %s", cache_path)
         except OSError as error:
-            logger.debug("No se pudo comprobar la caché de configuración: %s", error)
+            logger.debug("Could not check the configuration cache: %s", error)
         self.ctx = DeviceContext(
             identity=identity,
             config=config,
@@ -203,7 +203,7 @@ class DeviceManager:
     async def initialize(self) -> None:
         boot_start = self.ctx.boot_start_monotonic
         identity = self.ctx.identity
-        logger.info("Inicializando dispositivo serial=%s firmware=%s",
+        logger.info("Initializing device serial=%s firmware=%s",
                     identity.serial_number, identity.firmware_version)
 
         self.ctx.sound_player = SoundPlayer(self.ctx.config)
@@ -223,7 +223,7 @@ class DeviceManager:
 
         self.ctx.running = True
         total = time.monotonic() - boot_start
-        logger.info("Dispositivo inicializado en %.1fs (estado=%s, backend=%s)",
+        logger.info("Device initialized in %.1fs (state=%s, backend=%s)",
                     total, self.ctx.current_state.value,
                     "conectado" if self.ctx.backend_available else "local")
         if total > BOOT_BUDGET_SEC:
@@ -274,7 +274,7 @@ class DeviceManager:
             # reintenta en el loop de captura (AC-001 fallback + AS-09).
             self.ctx.detect_available = False
             self.ctx.last_detector_retry = time.monotonic()
-            logger.error("No se pudo cargar el modelo de visión (%s); modo degradado", e)
+            logger.error("Could not load the vision model (%s); degraded mode", e)
             await self._play_error_alert()
             return
         # HU-DEVICE-001: pipeline compone obstruction + somnolencia +
@@ -373,7 +373,7 @@ class DeviceManager:
     # -- registro / provisioning (AC-007) --------------------------------
     async def _register_device(self) -> None:
         if self.ctx.identity.has_credentials():
-            logger.info("Dispositivo ya registrado: %s", self.ctx.identity.device_id)
+            logger.info("Device already registered: %s", self.ctx.identity.device_id)
             self.ctx.backend_available = True
             # No ASIGNADO local: el device no sabe si está asignado (solo backend)
             # Queda REGISTRADO hasta _initial_face_check decida ACTIVO/ESPERA
@@ -417,7 +417,7 @@ class DeviceManager:
         parsed = self.ctx.backend.parse_self_register(body, created)
         device_id = parsed["device_id"]
         if not device_id:
-            logger.error("Self-register sin device_id en respuesta; modo local")
+            logger.error("Self-register response has no device_id; local mode")
             await self._enter_local_mode("respuesta inválida del backend")
             return False
         if created and parsed["api_key"]:
@@ -445,12 +445,12 @@ class DeviceManager:
             self.ctx.identity = update_device_id(
                 self.ctx.identity, f"local-{self.ctx.identity.serial_number}")
         self.ctx.backend_available = False
-        logger.info("Dispositivo en modo local (%s): %s", reason, self.ctx.identity.device_id)
+        logger.info("Device in local mode (%s): %s", reason, self.ctx.identity.device_id)
         # Sin ASIGNADO local
 
     # -- config remota (AC-005/HU-API-005 manual via pending flag del heartbeat) --
     # Flujo: PATCH /catalogs/sound-patterns -> global_config.version++ ;
-    # portal muestra outdated vía GET /config/status ; usuario pulsa Actualizar
+    # the portal shows outdated via GET /config/status; the user presses Update
     # (POST /devices/{id}/config/refresh -> pending=true) ; el próximo heartbeat
     # trae configPending=true y aquí se hace GET /config (persiste applied en API).
     async def _pull_remote_config(self, reason: str) -> bool:
@@ -471,7 +471,7 @@ class DeviceManager:
             logger.warning("GET config fallido (%s): %s", reason, e)
             return False
         if not remote:
-            logger.warning("GET config vacío (%s): backend devolvió 404/None; se usa config local",
+            logger.warning("Empty GET config (%s): backend returned 404/None; using local config",
                            reason)
             return False
         merged, changed = apply_remote_config(self.ctx.config, remote)
@@ -546,7 +546,7 @@ class DeviceManager:
             try:
                 self.ctx.pipeline.update_thresholds(self.ctx.config.detection_thresholds)
             except Exception as error:
-                logger.warning("No se pudieron actualizar los umbrales del pipeline: %s", error)
+                logger.warning("Could not update the pipeline thresholds: %s", error)
         if self.ctx.sound_player:
             self.ctx.sound_player.update_config(self.ctx.config)
         if self.ctx.camera and self.ctx.config.camera_resolution:
@@ -757,7 +757,7 @@ class DeviceManager:
             try:
                 self.ctx.presence.update(bool(result.face_present and result.fov_ok))
             except Exception as error:
-                logger.debug("No se pudo actualizar el monitor de presencia: %s", error)
+                logger.debug("Could not update the presence monitor: %s", error)
             events = list(result.events or [])
             metrics = getattr(result, "metrics", None)
             if isinstance(metrics, dict) and metrics.get("within_budget") is False:
@@ -781,7 +781,7 @@ class DeviceManager:
                 local_code = AlertCode(event_data.get("alert_code", "AS-01"))
             except ValueError:
                 local_code = AlertCode.AS_01
-            # AC-001: event_sound_map remoto manda; si no, tabla local.
+            # AC-001: the remote event_sound_map takes precedence; otherwise use the local table.
             mapped_code = resolve_alert_code(
                 self.ctx.config, str(event_data.get("event_type_id", "")), local_code)
             if mapped_code != local_code:
@@ -807,7 +807,7 @@ class DeviceManager:
         try:
             await self._enqueue_events(events, frame)
         except Exception as e:
-            logger.debug("Enqueue buffer fallido (evento solo en log): %s", e)
+            logger.debug("Buffer enqueue failed (event is only logged): %s", e)
 
         # Todos los eventos se loguean; pero suena UNO solo por lote: el de
         # mayor severidad. Un mismo movimiento (p.ej. tilt lateral) dispara
@@ -824,7 +824,7 @@ class DeviceManager:
                 alert_code = AlertCode.AS_01
             # RNF-1.3: log inmediato (<1s tras confirmación) y sonido en
             # background para no bloquear el loop de captura.
-            logger.info("Evento detectado: %s (%s)",
+            logger.info("Event detected: %s (%s)",
                         alert_code.value, event_data.get("message", ""))
             rank = _RANK.get(str(event_data.get("severity", "INFO")).upper(), 0)
             if best is None or rank > best[0]:
@@ -1018,7 +1018,7 @@ class DeviceManager:
                         self._on_reconnected()
                     conn._was_offline = not online
             except Exception as error:
-                logger.warning("No se pudo actualizar el monitor de conectividad: %s", error)
+                logger.warning("Could not update the connectivity monitor: %s", error)
             if not online:
                 if getattr(self.ctx, "backend_available", True):
                     await self._enter_offline("healthcheck sin respuesta")
@@ -1142,7 +1142,7 @@ class DeviceManager:
                          parsed["status"], self.ctx.current_state.value, pending)
 
     async def shutdown(self) -> None:
-        logger.info("Apagando dispositivo...")
+        logger.info("Shutting down device...")
         self.ctx.running = False
         self._shutdown.set()
         wd = getattr(self, "_watchdog_stop", None)
@@ -1180,7 +1180,7 @@ class DeviceManager:
                 target=getattr(landmarker, "close"), name="landmarker-close", daemon=True)
             t.start()
             t.join(timeout=3.0)
-        logger.info("Dispositivo apagado")
+        logger.info("Device shut down")
 
 
 async def main() -> None:
@@ -1193,9 +1193,9 @@ async def main() -> None:
         await manager.initialize()
         await manager.run()
     except KeyboardInterrupt:
-        logger.info("Interrumpido por usuario")
+        logger.info("Interrupted by user")
     except CameraError:
-        logger.error("Arranque abortado por fallo de cámara")
+        logger.error("Startup aborted because the camera failed")
         sys.exit(1)
     except Exception as e:
         logger.exception("Error fatal: %s", e)

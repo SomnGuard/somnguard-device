@@ -67,7 +67,7 @@ async def main() -> None:
     try:
         lm_det = LandmarkDetector()
     except Exception as e:
-        print(f"No se pudo cargar FaceLandmarker: {e}")
+        print(f"Could not load FaceLandmarker: {e}")
         print("Descarga modelos con: py scripts/download_models.py")
         return
 
@@ -89,7 +89,7 @@ async def main() -> None:
         while True:
             ok, frame = cap.read()
             if not ok:
-                print("Frame vacío")
+                print("Empty frame")
                 await asyncio.sleep(0.1)
                 continue
             now = time.monotonic()
@@ -105,7 +105,7 @@ async def main() -> None:
                 mar = mouth_aspect_ratio(kp["mouth"])
                 evs = det.update(ear, mar, 0.0, now)
             for e in evs:
-                print(f"*** EVENTO {e['event_type_id']} {e.get('message','')}")
+                print(f"*** EVENT {e['event_type_id']} {e.get('message','')}")
             wr.writerow([f"{now-t0:.2f}", f"{mar:.3f}", f"{ear:.3f}",
                          int(det._yawning), len(det._yawns),
                          ";".join(e["event_type_id"] for e in evs)])

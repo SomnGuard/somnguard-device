@@ -57,7 +57,7 @@ class SomnolenceDetector:
         # Tras abortar por duración máxima (habla encadenada) se exige
         # cierre real (MAR < close) antes de permitir un episodio nuevo.
         # Sin esto, habla de 10s abortaba a los 6s y re-empezaba a los 6.1s,
-        # y el 2º tramo sí contaba como bostezo al cerrar.
+        # and the second segment was counted as a yawn when the mouth closed.
         self._yawn_needs_close = False
         self._tilted = False
         self._tilt_start = 0.0
@@ -257,7 +257,7 @@ class SomnolenceDetector:
                             if self._yawn_total_frames >= 5 else True)
                 # EPS flotante: a 10fps dur suma 0.1s y puede dar 2.4999 en
                 # el borde exacto de min_dur (la evaluación es una sola vez
-                # al cerrar, no reintenta al frame siguiente como ojos).
+                # when the mouth closes, it does not retry on the next frame as it does for eyes).
                 if (dur + 1e-6 >= self.yawn_min_dur and dur <= self.yawn_max_dur + 1e-6
                         and ratio_ok
                         and self._yawn_peak + 1e-6 >= self.yawn_peak_min

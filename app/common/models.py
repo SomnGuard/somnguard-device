@@ -79,7 +79,7 @@ class DeviceConfig:
     detection_thresholds: dict = field(default_factory=dict)
     volume_scale: float = DEFAULT_VOLUME_SCALE
     # HU-DEVICE-004 AC-001: override remoto EV -> AS (catálogo HU-API-004).
-    # Vacío = usa tabla local severity.EVENT_TABLE. Solo códigos AS-XX válidos.
+    # Empty = use the local severity.EVENT_TABLE table. Only valid AS-XX codes.
     event_sound_map: dict = field(default_factory=dict)
     # HU-DEVICE-004 AC-003 / ADR-011: versión global aplicada (GET /config).
     # 0 = aún sin pull (solo default local).
@@ -244,7 +244,7 @@ class SelfRegisterResult:
 
 # Mapeo estado local (edge) <-> estado backend (HU-API-006 AC-004/AC-006).
 # ESPERA es sub-estado local de presencia: frente al backend el device sigue ACTIVE.
-# ERROR es solo local (fallo hardware irrecuperable en arranque).
+# ERROR is local only (unrecoverable hardware failure at startup).
 BACKEND_STATUS_TO_LOCAL: dict[str, DeviceState] = {
     "DEVICE_REGISTERED": DeviceState.REGISTRADO,
     "DEVICE_ASSIGNED": DeviceState.ASIGNADO,
