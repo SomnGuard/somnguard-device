@@ -11,7 +11,17 @@ env/
 
 # Environment files
 .env
-.env.local
+.env.*
+!.env.example
+
+# Local credentials and key material
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+credentials/
 
 # Data (runtime)
 data/
