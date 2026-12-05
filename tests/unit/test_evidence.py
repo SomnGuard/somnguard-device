@@ -41,7 +41,7 @@ def test_save_resizes_major_side_to_640(tmp_path):
     cv2 = FakeCV2()
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)  # lado mayor 1280 -> 640
     out = save_event_frame(frame, "ev-1", "MODERADA", tmp_path, cv2_module=cv2)
-    # DB portable: relativo media/<id>.jpg, archivo real en <data_dir>/media/
+    # Portable DB: relative media/<id>.jpg, actual file under <data_dir>/media/
     assert out == "media/ev-1.jpg"
     assert (tmp_path / "media" / "ev-1.jpg").exists()
     saved_shape = list(cv2.saved.values())[0][0]

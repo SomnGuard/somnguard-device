@@ -170,7 +170,7 @@ async def _tick_once(ctx: Any, stream: StreamManager, settings: dict[str, Any],
         return
     latency = time.monotonic() - t0
     if not body:
-        # Sin sesión el Pi corta de inmediato: no gasta datos ni CPU.
+        # Without a session, the Pi stops immediately: it saves data and CPU.
         if stream.is_live:
             stream.stop()
             logger.info("Stream detenido (sin sesión en backend, 0 frames)")
@@ -264,7 +264,7 @@ async def _publish_session(ctx: Any, stream: StreamManager, settings: dict[str, 
                             state["last_offer_at"] = time.monotonic()
                             pc = state.get("pc")
                     if pc is not None and _rtc_on(pc):
-                        # WebRTC conectado: sin MJPEG (ahorra datos).
+                        # WebRTC connected: no MJPEG (saves data).
                         stream.heartbeat_viewer()
                     else:
                         frame = getattr(ctx, "last_frame", None)

@@ -82,7 +82,7 @@ class VisionPipeline:
                                self.distraction.phone._load_error)
         except Exception as e:
             self.models_status["phone"] = f"error: {e}"
-        # Cinturón: desactivado por flag hasta HW (no se intenta cargar).
+        # Guard rail: disabled by flag until hardware is ready (do not attempt to load).
         if not self.seatbelt.is_enabled:
             self.models_status["belt"] = "disabled-by-config"
         else:

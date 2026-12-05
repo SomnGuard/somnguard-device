@@ -140,7 +140,7 @@ class Detector:
                 self._last_alert_time = now
                 logger.info("AS-09 escalamiento 2: %.1fs obstruido", elapsed)
             elif self._alert_stage == 2 and elapsed >= OBSTRUCTION_PAUSE_SEC:
-                # Sin evento nuevo: el manager pausa la detección (ESPERA).
+                # No new event: the manager pauses detection (WAIT).
                 logger.debug("Obstrucción %.1fs: corresponde pausa de detección", elapsed)
         else:
             # Todo OK - resetear timer
@@ -150,7 +150,7 @@ class Detector:
             self._last_alert_time = None
             self._alert_stage = 0
 
-        # Actualizar estado previo para compatibilidad
+        # Update the previous state for compatibility
         self._prev_face_present = face_present
         self._prev_fov_ok = fov_ok
         self._prev_obstructed = obstructed

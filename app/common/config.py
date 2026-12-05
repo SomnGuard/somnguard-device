@@ -336,7 +336,7 @@ def _parse_config(data: dict[str, Any]) -> DeviceConfig:
             _vol = float(data.get("volume_scale", DEFAULT_VOLUME_SCALE))
     except (ValueError, TypeError):
         _vol = DEFAULT_VOLUME_SCALE
-    # HU-DEVICE-004 AC-001: event_sound_map local (default {} = tabla local).
+    # HU-DEVICE-004 AC-001: local event_sound_map (default {} = local table).
     _esm = data.get("event_sound_map") if isinstance(
         data.get("event_sound_map"), dict) else {}
     _esm = _merge_event_sound_map(None, _esm)
@@ -513,7 +513,7 @@ def load_cached_remote(base: DeviceConfig, data_dir: Path | None = None) -> Devi
             cached = json.load(f)
     except (OSError, ValueError):
         return base
-    # Formato escrito por el manager: {"pulled_at": ..., "config": <respuesta API>}.
+    # Format written by the manager: {"pulled_at": ..., "config": <API response>}.
     # apply_remote_config ya desenvuelve "config"/"data"/"device_config".
     if isinstance(cached, dict) and isinstance(cached.get("config"), dict):
         cached = cached

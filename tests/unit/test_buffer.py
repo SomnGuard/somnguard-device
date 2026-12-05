@@ -48,7 +48,7 @@ def test_batch_limit_and_order(tmp_path):
 
 def test_evidence_path_stored_relative_and_migrates_legacy(tmp_path):
     buf = EventBuffer(tmp_path / "t.db")
-    # Absoluto legacy se normaliza al guardar
+    # Legacy absolute path is normalized when saved
     buf.enqueue("abs-1", {"event_id": "abs-1"},
                 "C:\\Users\\TEST\\Documents\\SomnGuard\\data\\media\\abs-1.jpg")
     batch = buf.fetch_batch()

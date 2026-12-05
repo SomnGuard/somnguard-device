@@ -20,7 +20,7 @@ def test_ac001_remote_map_overrides_local():
     })
     assert changed is True
     assert resolve_alert_code(merged, "EV-SOM-01", AlertCode.AS_01) == AlertCode.AS_04
-    # Sin override conserva tabla local.
+    # Without an override, the local table is kept.
     assert resolve_alert_code(merged, "EV-SOM-02", AlertCode.AS_02) == AlertCode.AS_02
 
 
@@ -175,7 +175,7 @@ def test_manager_applies_map_and_escalation():
         )
         await mgr._handle_detection_result(res)
         await asyncio.sleep(0.05)
-        # AC-001: el mapa remoto manda sobre la tabla local.
+        # AC-001: the remote map takes precedence over the local table.
         assert mgr.ctx.sound_player.played[0].alert_code == AlertCode.AS_03
 
     asyncio.run(scenario())

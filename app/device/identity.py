@@ -181,7 +181,7 @@ def load_or_create_identity() -> DeviceIdentity:
         except (OSError, ValueError) as e:
             logger.warning("Identidad local ilegible (%s); se recrea sin credenciales", e)
             data = {}
-        # Preservar serial/device_id/api_key del archivo (solo primera vez se generan).
+        # Preserve serial/device_id/api_key from the file (generate only the first time).
         # Firmware sí se refresca si el software cambió (AC-006), pero sin pisar los demás campos.
         serial = data.get("serial_number") or get_serial_number()
         current_firmware = get_firmware_version()
@@ -206,7 +206,7 @@ def load_or_create_identity() -> DeviceIdentity:
             save_identity(identity)
         return identity
 
-    # Primera vez: generar serial/fw del hardware/software y crear archivo
+    # First run: generate serial/fw from the hardware/software and create the file
     env = load_env_config()
     serial = get_serial_number()
     firmware = get_firmware_version()

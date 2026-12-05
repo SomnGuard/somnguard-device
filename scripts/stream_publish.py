@@ -134,7 +134,7 @@ async def main_async(device_id: str, api_key: str, session_id: str | None, fps: 
                     break
                 await asyncio.sleep(interval)
     except KeyboardInterrupt:
-        print("Parado por usuario")
+        print("Stopped by user")
     finally:
         cap.release()
     return 0

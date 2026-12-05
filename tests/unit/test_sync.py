@@ -164,7 +164,7 @@ def test_sync_after_provisioning_recovers_own_events_and_preserves_foreign_data(
             assert Path(path).read_bytes() == b"local photo"
             return {"evidence_id": "evidence"}
 
-    # Simula un reinicio después de guardar las credenciales y antes del primer envío.
+    # Simulate a restart after saving the credentials and before the first send.
     engine = SyncEngine(EventBuffer(db_path), Backend(), data_dir=tmp_path)
     result = asyncio.run(engine.sync_once("registered", "key", serial_number="camera-1"))
     assert result["synced"] == 2

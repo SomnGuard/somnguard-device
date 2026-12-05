@@ -26,7 +26,7 @@ def test_pipeline_no_face_no_crash_and_metrics():
     async def go():
         p = VisionPipeline({})
         p.obstruction._landmark_detector = _NoFace()
-        # Evitar cargar modelo real: stub ya puesto vía _landmark_detector
+        # Avoid loading the real model: a stub is already installed through _landmark_detector
 
         async def stub_process(frame):
             return await _NoFace().process(frame)
